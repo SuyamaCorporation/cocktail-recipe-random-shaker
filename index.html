@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>カクテル ランダムレシピ シェイカー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  @keyframes shake {
+    0%,100% { transform: rotate(0deg) translateY(0); }
+    20% { transform: rotate(-15deg) translateY(-10px); }
+    40% { transform: rotate(15deg) translateY(-15px); }
+    60% { transform: rotate(-10deg) translateY(-10px); }
+    80% { transform: rotate(10deg) translateY(-5px); }
+  }
+  .shaking { animation: shake 0.6s ease-in-out 3; }
+  .ingredient-chip { display: inline-flex; align-items: center; }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+<div class="max-w-2xl mx-auto p-4">
+  <h1 class="text-2xl font-bold text-center mb-1 text-pink-300">カクテル ランダムシェイカー</h1>
+  <p class="text-center text-gray-400 text-sm mb-4">手持ち材料から作れるカクテルをランダム提案</p>
+
+  <!-- Filters -->
+  <div class="flex flex-wrap gap-2 justify-center mb-3">
+    <button onclick="setFilter('all')" class="filter-btn active-filter px-3 py-1 rounded-full text-xs font-bold bg-pink-700 text-white">すべて</button>
+    <button onclick="setFilter('strong')" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">アルコール強め</button>
+    <button onclick="setFilter('weak')" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">アルコール弱め</button>
+    <button onclick="setFilter('sweet')" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">甘い</button>
+    <button onclick="setFilter('dry')" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">辛口</button>
+    <button onclick="setFilter('fruity')" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">フルーティ</button>
+    <button onclick="setFilter('classic')" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">クラシック</button>
+    <button onclick="setFilter('nonalc')" class="filter-btn px-3 py-1 rounded-full text-xs font-bold bg-gray-700 text-gray-300">ノンアルコール</button>
+  </div>
+
+  <!-- Ingredient selector -->
+  <div class="bg-gray-900 rounded-xl p-4 mb-4 border border-gray-700">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="font-bold text-gray-200 text-sm">手持ち材料を選択</h2>
+      <div class="flex gap-2">
+        <button onclick="selectAll()" class="text-xs text-blue-400 hover:text-blue-300">全選択</button>
+        <button onclick="clearAll()" class="text-xs text-gray-400 hover:text-gray-300">クリア</button>
+      </div>
+    </div>
+    <div id="ingredientList" class="flex flex-wrap gap-2"></div>
+  </div>
+
+  <!-- Shake button -->
+  <div class="flex justify-center mb-6">
+    <button onclick="shake()" id="shakeBtn" class="bg-gradient-to-r from-pink-600 to-orange-600 hover:from-pink-500 hover:to-orange-500 text-white text-xl font-bold px-10 py-4 rounded-2xl shadow-lg transition transform hover:scale-105 active:scale-95" aria-label="シェイクしてカクテル提案">
+      🍸 シェイク！
+    </button>
+  </div>
+
+  <!-- Result card -->
+  <div id="resultCard" class="hidden bg-gray-900 border border-pink-700 rounded-2xl p-5 mb-4">
+    <div class="flex justify-between items-start mb-3">
+      <div>
+        <h2 id="rName" class="text-2xl font-bold text-pink-300"></h2>
+        <div class="flex flex-wrap gap-1 mt-1">
+          <span id="rAlcTag" class="text-xs px-2 py-0.5 rounded-full bg-gray-700 text-gray-300"></span>
+          <span id="rFlavorTag" class="text-xs px-2 py-0.5 rounded-full bg-pink-900 text-pink-300"></span>
+        </div>
+      </div>
+      <div class="text-right">
+        <div class="text-xs text-gray-400">度数目安</div>
+        <div id="rAlc" class="text-xl font-bold text-orange-300"></div>
+      </div>
+    </div>
+    <div class="mb-3">
+      <h3 class="text-xs font-bold text-gray-400 mb-2">材料</h3>
+      <ul id="rIngredients" class="space-y-1 text-sm"></ul>
+    </div>
+    <div class="mb-3">
+      <h3 class="text-xs font-bold text-gray-400 mb-1">作り方</h3>
+      <p id="rMethod" class="text-sm text-gray-300"></p>
+    </div>
+    <div class="flex gap-3">
+      <button onclick="saveFavorite()" id="favBtn" class="flex-1 bg-yellow-800 hover:bg-yellow-700 text-yellow-200 py-2 rounded-lg text-sm font-bold transition">★ お気に入り</button>
+      <button onclick="shake()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-white py-2 rounded-lg text-sm transition">別のを提案</button>
+    </div>
+  </div>
+
+  <!-- Favorites -->
+  <div id="favSection" class="bg-gray-900 rounded-xl p-4">
+    <h2 class="font-bold text-yellow-300 mb-3 text-sm">お気に入り</h2>
+    <div id="favList" class="space-y-2 text-sm"></div>
+  </div>
+</div>
+
+<script>
+const ALL_INGREDIENTS = [
+  'ウォッカ','ジン','ラム','テキーラ','ウイスキー','ブランデー',
+  'カンパリ','コアントロー','アマレット','ピーチリキュール','メロンリキュール','カルーア',
+  'オレンジジュース','グレープフルーツジュース','パイナップルジュース','クランベリージュース','レモンジュース','ライムジュース',
+  'トニックウォーター','ソーダ水','コーラ','ジンジャーエール',
+  'グレナデンシロップ','シュガーシロップ','ミントシロップ',
+  '牛乳','生クリーム',
+  'スパークリングワイン','ドライベルモット','スウィートベルモット',
+  'ノンアルコールスピリッツ','ジンジャービア','レモネード'
+];
+
+const recipes = [
+  {name:'モスコミュール',alc:8,flavor:'fruity',sweet:false,ingredients:[{item:'ウォッカ',amount:'45ml'},{item:'ジンジャービア',amount:'120ml'},{item:'ライムジュース',amount:'15ml'}],method:'氷を入れたカップにウォッカとライムジュースを注ぎ、ジンジャービアで満たす。ライムを飾る。',tags:['weak','fruity']},
+  {name:'マティーニ',alc:30,flavor:'classic',sweet:false,ingredients:[{item:'ジン',amount:'60ml'},{item:'ドライベルモット',amount:'10ml'}],method:'シェイカーで氷と共にステアし、冷やしたグラスに注ぐ。オリーブを添える。',tags:['strong','classic','dry']},
+  {name:'マルガリータ',alc:20,flavor:'fruity',sweet:false,ingredients:[{item:'テキーラ',amount:'40ml'},{item:'コアントロー',amount:'20ml'},{item:'ライムジュース',amount:'20ml'}],method:'シェイカーで全材料を振り、スノースタイルのグラスに注ぐ。',tags:['strong','fruity','dry']},
+  {name:'ダイキリ',alc:18,flavor:'fruity',sweet:false,ingredients:[{item:'ラム',amount:'50ml'},{item:'ライムジュース',amount:'25ml'},{item:'シュガーシロップ',amount:'10ml'}],method:'全材料をシェイクして、カクテルグラスに注ぐ。',tags:['strong','fruity']},
+  {name:'コスモポリタン',alc:15,flavor:'fruity',sweet:false,ingredients:[{item:'ウォッカ',amount:'40ml'},{item:'コアントロー',amount:'15ml'},{item:'クランベリージュース',amount:'30ml'},{item:'ライムジュース',amount:'15ml'}],method:'全材料をシェイクし、カクテルグラスに注ぐ。',tags:['strong','fruity']},
+  {name:'ピニャ・コラーダ',alc:12,flavor:'fruity',sweet:true,ingredients:[{item:'ラム',amount:'45ml'},{item:'パイナップルジュース',amount:'90ml'},{item:'生クリーム',amount:'30ml'}],method:'全材料をブレンダーで混ぜ、グラスに注ぐ。パイナップルを飾る。',tags:['weak','fruity','sweet']},
+  {name:'セックス・オン・ザ・ビーチ',alc:10,flavor:'fruity',sweet:true,ingredients:[{item:'ウォッカ',amount:'40ml'},{item:'ピーチリキュール',amount:'20ml'},{item:'オレンジジュース',amount:'50ml'},{item:'クランベリージュース',amount:'50ml'}],method:'氷を入れたグラスに順に注ぎ、軽くステアする。',tags:['weak','fruity','sweet']},
+  {name:'テキーラサンライズ',alc:12,flavor:'fruity',sweet:true,ingredients:[{item:'テキーラ',amount:'45ml'},{item:'オレンジジュース',amount:'90ml'},{item:'グレナデンシロップ',amount:'15ml'}],method:'テキーラとOJをグラスに注ぎ、グレナデンをゆっくり沈める。',tags:['weak','fruity','sweet']},
+  {name:'ネグローニ',alc:25,flavor:'classic',sweet:false,ingredients:[{item:'ジン',amount:'30ml'},{item:'カンパリ',amount:'30ml'},{item:'スウィートベルモット',amount:'30ml'}],method:'ロックグラスで氷と共にステア。オレンジピールを添える。',tags:['strong','classic','dry']},
+  {name:'カンパリソーダ',alc:8,flavor:'classic',sweet:false,ingredients:[{item:'カンパリ',amount:'45ml'},{item:'ソーダ水',amount:'120ml'}],method:'氷を入れたグラスにカンパリを注ぎ、ソーダで満たす。',tags:['weak','classic','dry']},
+  {name:'スクリュードライバー',alc:10,flavor:'fruity',sweet:true,ingredients:[{item:'ウォッカ',amount:'45ml'},{item:'オレンジジュース',amount:'120ml'}],method:'氷を入れたグラスにウォッカを注ぎ、OJで満たしてステア。',tags:['weak','fruity','sweet']},
+  {name:'ジントニック',alc:10,flavor:'classic',sweet:false,ingredients:[{item:'ジン',amount:'45ml'},{item:'トニックウォーター',amount:'120ml'},{item:'ライムジュース',amount:'10ml'}],method:'氷を入れたグラスにジンを注ぎ、トニックウォーターで満たす。',tags:['weak','classic','dry']},
+  {name:'オールドファッションド',alc:32,flavor:'classic',sweet:false,ingredients:[{item:'ウイスキー',amount:'60ml'},{item:'シュガーシロップ',amount:'5ml'}],method:'グラスにシュガーとビターズを入れ、ウイスキーを加えてステア。大きな氷を入れる。',tags:['strong','classic','dry']},
+  {name:'カルーアミルク',alc:8,flavor:'sweet',sweet:true,ingredients:[{item:'カルーア',amount:'45ml'},{item:'牛乳',amount:'120ml'}],method:'氷を入れたグラスにカルーアを注ぎ、ミルクで満たす。',tags:['weak','sweet']},
+  {name:'ピーチティー',alc:8,flavor:'fruity',sweet:true,ingredients:[{item:'ピーチリキュール',amount:'30ml'},{item:'グレープフルーツジュース',amount:'90ml'},{item:'ソーダ水',amount:'30ml'}],method:'ピーチリキュールとグレフルジュースを混ぜ、ソーダを加える。',tags:['weak','fruity','sweet']},
+  {name:'アメリカーノ',alc:12,flavor:'classic',sweet:false,ingredients:[{item:'カンパリ',amount:'30ml'},{item:'スウィートベルモット',amount:'30ml'},{item:'ソーダ水',amount:'60ml'}],method:'氷を入れたグラスにカンパリとベルモットを注ぎ、ソーダで満たす。',tags:['weak','classic']},
+  {name:'ウイスキーサワー',alc:18,flavor:'fruity',sweet:false,ingredients:[{item:'ウイスキー',amount:'50ml'},{item:'レモンジュース',amount:'25ml'},{item:'シュガーシロップ',amount:'15ml'}],method:'全材料をシェイクし、氷を入れたグラスに注ぐ。',tags:['strong','fruity']},
+  {name:'パラソル',alc:0,flavor:'fruity',sweet:true,ingredients:[{item:'パイナップルジュース',amount:'60ml'},{item:'クランベリージュース',amount:'60ml'},{item:'グレナデンシロップ',amount:'15ml'},{item:'ソーダ水',amount:'60ml'}],method:'ジュースとシロップを混ぜ、ソーダを加える。',tags:['nonalc','fruity','sweet']},
+  {name:'バージン・コリンズ',alc:0,flavor:'fruity',sweet:false,ingredients:[{item:'レモンジュース',amount:'45ml'},{item:'シュガーシロップ',amount:'20ml'},{item:'ソーダ水',amount:'120ml'}],method:'レモンとシロップを混ぜ、ソーダで満たす。',tags:['nonalc','fruity']},
+  {name:'シャーリー・テンプル',alc:0,flavor:'sweet',sweet:true,ingredients:[{item:'ジンジャーエール',amount:'120ml'},{item:'グレナデンシロップ',amount:'20ml'},{item:'オレンジジュース',amount:'30ml'}],method:'グラスに全材料を注ぎ、軽くステア。',tags:['nonalc','sweet']},
+  {name:'ロングアイランドアイスティー',alc:22,flavor:'classic',sweet:false,ingredients:[{item:'ウォッカ',amount:'15ml'},{item:'ジン',amount:'15ml'},{item:'ラム',amount:'15ml'},{item:'テキーラ',amount:'15ml'},{item:'コアントロー',amount:'15ml'},{item:'レモンジュース',amount:'25ml'},{item:'コーラ',amount:'適量'}],method:'コーラ以外をシェイクし、コーラを加える。',tags:['strong','classic']},
+  {name:'モヒート',alc:12,flavor:'fruity',sweet:false,ingredients:[{item:'ラム',amount:'50ml'},{item:'ライムジュース',amount:'30ml'},{item:'シュガーシロップ',amount:'15ml'},{item:'ソーダ水',amount:'60ml'}],method:'ライム・シュガー・ミントをグラスで潰し、ラムと氷を加え、ソーダで満たす。',tags:['weak','fruity']},
+  {name:'ブルーラグーン',alc:12,flavor:'fruity',sweet:true,ingredients:[{item:'ウォッカ',amount:'30ml'},{item:'メロンリキュール',amount:'20ml'},{item:'レモンジュース',amount:'20ml'},{item:'ソーダ水',amount:'60ml'}],method:'ウォッカ・リキュール・レモンを混ぜてソーダを注ぐ。',tags:['weak','fruity','sweet']},
+  {name:'アマレットサワー',alc:12,flavor:'sweet',sweet:true,ingredients:[{item:'アマレット',amount:'45ml'},{item:'レモンジュース',amount:'25ml'},{item:'シュガーシロップ',amount:'10ml'}],method:'全材料をシェイクし、氷を入れたグラスに注ぐ。',tags:['weak','sweet']},
+];
+
+let currentFilter = 'all';
+let currentRecipe = null;
+let selectedIngredients = new Set(ALL_INGREDIENTS);
+let favorites = [];
+
+function loadData() {
+  const f = localStorage.getItem('cocktail-favorites-v1');
+  if (f) favorites = JSON.parse(f);
+}
+function saveData() {
+  localStorage.setItem('cocktail-favorites-v1', JSON.stringify(favorites));
+}
+loadData();
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => { b.classList.remove('bg-pink-700','text-white'); b.classList.add('bg-gray-700','text-gray-300'); });
+  event.target.classList.remove('bg-gray-700','text-gray-300');
+  event.target.classList.add('bg-pink-700','text-white');
+}
+
+function buildIngredientList() {
+  const container = document.getElementById('ingredientList');
+  container.innerHTML = '';
+  ALL_INGREDIENTS.forEach(ing => {
+    const chip = document.createElement('button');
+    const isSelected = selectedIngredients.has(ing);
+    chip.className = `ingredient-chip text-xs px-2.5 py-1 rounded-full border transition font-medium ${isSelected ? 'bg-pink-800 border-pink-600 text-pink-200' : 'bg-gray-800 border-gray-600 text-gray-400'}`;
+    chip.textContent = ing;
+    chip.onclick = () => toggleIngredient(ing, chip);
+    container.appendChild(chip);
+  });
+}
+
+function toggleIngredient(ing, chip) {
+  if (selectedIngredients.has(ing)) {
+    selectedIngredients.delete(ing);
+    chip.className = 'ingredient-chip text-xs px-2.5 py-1 rounded-full border transition font-medium bg-gray-800 border-gray-600 text-gray-400';
+  } else {
+    selectedIngredients.add(ing);
+    chip.className = 'ingredient-chip text-xs px-2.5 py-1 rounded-full border transition font-medium bg-pink-800 border-pink-600 text-pink-200';
+  }
+}
+function selectAll() { selectedIngredients = new Set(ALL_INGREDIENTS); buildIngredientList(); }
+function clearAll() { selectedIngredients = new Set(); buildIngredientList(); }
+
+function getMatchScore(recipe) {
+  const needed = recipe.ingredients.map(i => i.item);
+  let match = 0;
+  needed.forEach(n => { if (selectedIngredients.has(n)) match++; });
+  return match / needed.length;
+}
+
+function shake() {
+  const btn = document.getElementById('shakeBtn');
+  btn.classList.add('shaking');
+  setTimeout(() => btn.classList.remove('shaking'), 1800);
+
+  let pool = recipes;
+  if (currentFilter !== 'all') {
+    if (currentFilter === 'strong') pool = pool.filter(r => r.alc >= 15);
+    else if (currentFilter === 'weak') pool = pool.filter(r => r.alc > 0 && r.alc < 15);
+    else if (currentFilter === 'sweet') pool = pool.filter(r => r.sweet);
+    else if (currentFilter === 'dry') pool = pool.filter(r => !r.sweet && r.alc > 0);
+    else if (currentFilter === 'fruity') pool = pool.filter(r => r.tags.includes('fruity'));
+    else if (currentFilter === 'classic') pool = pool.filter(r => r.tags.includes('classic'));
+    else if (currentFilter === 'nonalc') pool = pool.filter(r => r.alc === 0);
+  }
+
+  // Prefer recipes where ingredients are available
+  const scored = pool.map(r => ({ recipe: r, score: getMatchScore(r) }));
+  scored.sort((a, b) => b.score - a.score + (Math.random() - 0.5) * 0.3);
+
+  if (scored.length === 0) {
+    alert('条件に合うカクテルがありません'); return;
+  }
+
+  setTimeout(() => {
+    currentRecipe = scored[Math.floor(Math.random() * Math.min(5, scored.length))].recipe;
+    showResult(currentRecipe);
+  }, 600);
+}
+
+function showResult(r) {
+  document.getElementById('rName').textContent = r.name;
+  document.getElementById('rAlc').textContent = r.alc === 0 ? 'ノンアル' : r.alc + '%';
+  document.getElementById('rAlcTag').textContent = r.alc === 0 ? 'ノンアルコール' : r.alc >= 20 ? 'アルコール強め' : 'アルコール弱め';
+  document.getElementById('rFlavorTag').textContent = r.flavor === 'fruity' ? 'フルーティ' : r.flavor === 'classic' ? 'クラシック' : '甘口';
+  const ul = document.getElementById('rIngredients');
+  ul.innerHTML = '';
+  r.ingredients.forEach(i => {
+    const li = document.createElement('li');
+    const hasIt = selectedIngredients.has(i.item);
+    li.className = 'flex justify-between ' + (hasIt ? 'text-green-300' : 'text-gray-400');
+    li.innerHTML = `<span>${hasIt ? '✓' : '✗'} ${i.item}</span><span class="text-gray-400">${i.amount}</span>`;
+    ul.appendChild(li);
+  });
+  document.getElementById('rMethod').textContent = r.method;
+
+  const isFav = favorites.some(f => f.name === r.name);
+  document.getElementById('favBtn').textContent = isFav ? '★ お気に入り済み' : '★ お気に入りに追加';
+
+  document.getElementById('resultCard').classList.remove('hidden');
+}
+
+function saveFavorite() {
+  if (!currentRecipe) return;
+  const isFav = favorites.some(f => f.name === currentRecipe.name);
+  if (isFav) {
+    favorites = favorites.filter(f => f.name !== currentRecipe.name);
+  } else {
+    favorites.push(currentRecipe);
+  }
+  saveData(); renderFavorites();
+  document.getElementById('favBtn').textContent = favorites.some(f => f.name === currentRecipe.name) ? '★ お気に入り済み' : '★ お気に入りに追加';
+}
+
+function renderFavorites() {
+  const list = document.getElementById('favList');
+  if (favorites.length === 0) {
+    list.innerHTML = '<p class="text-gray-500 text-xs">お気に入りはまだありません</p>';
+    return;
+  }
+  list.innerHTML = '';
+  favorites.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'flex justify-between items-center bg-gray-800 rounded-lg px-3 py-2';
+    div.innerHTML = `
+      <div>
+        <span class="font-bold text-pink-300">${r.name}</span>
+        <span class="text-xs text-gray-400 ml-2">${r.alc === 0 ? 'ノンアル' : r.alc + '%'}</span>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="showResult(${JSON.stringify(r).replace(/"/g,'&quot;')})" class="text-xs text-blue-400 hover:text-blue-300">表示</button>
+        <button onclick="removeFav('${r.name}')" class="text-xs text-red-400 hover:text-red-300">削除</button>
+      </div>`;
+    list.appendChild(div);
+  });
+}
+function removeFav(name) {
+  favorites = favorites.filter(f => f.name !== name);
+  saveData(); renderFavorites();
+}
+
+buildIngredientList();
+renderFavorites();
+</script>
+</body>
+</html>
